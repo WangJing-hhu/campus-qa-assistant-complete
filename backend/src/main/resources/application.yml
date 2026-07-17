@@ -1,0 +1,60 @@
+server:
+  port: 8081
+
+spring:
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/campus_qa?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+    default-property-inclusion: non_null
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 50MB
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+jwt:
+  secret: ${JWT_SECRET:change-me-in-production-32chars!!}
+  expiration: 86400000
+
+campus-qa:
+  upload:
+    dir: ${UPLOAD_DIR:../storage/uploads}
+  ai:
+    base-url: ${AI_BASE_URL:http://localhost:8000}
+    connect-timeout: 5
+    response-timeout: 120
+    callback-token: ${AI_CALLBACK_TOKEN:day4-internal-callback-token}
+    callback-url: ${AI_CALLBACK_URL:http://localhost:8081/api/doc/callback}
+  llm:
+    base-url: ${LLM_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode/v1}
+    api-key: ${DASHSCOPE_API_KEY:}
+    model: ${LLM_MODEL:qwen-plus}
+    temperature: ${LLM_TEMPERATURE:0.30}
+    max-tokens: ${LLM_MAX_TOKENS:1024}
+    connect-timeout: 10
+    response-timeout: ${LLM_RESPONSE_TIMEOUT:60}
+  prompt:
+    system: "你是河海大学校园问答助手，只能根据提供的参考资料回答。请严格依据参考资料中的信息作答，不得补充任何未在资料中出现的事实、数据或推测。"
+    no-sources-instruction: "当前没有可用的参考资料，请直接回答：根据现有资料，暂未找到相关信息。不要作任何额外解释。"
+  rag:
+    top-k: ${RAG_TOP_K:5}
+    score-threshold: ${RAG_SCORE_THRESHOLD:0.70}
+    stream-timeout-ms: ${RAG_STREAM_TIMEOUT_MS:120000}
+
+logging:
+  level:
+    com.group9.campusqa: info

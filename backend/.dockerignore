@@ -1,0 +1,8 @@
+target
+.mvn/maven
+.env
+app
+tests
+*.py
+pyproject.toml
+uv.lock

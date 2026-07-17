@@ -1,0 +1,247 @@
+/* ===== 登录/注册页 ===== */
+
+.auth-page {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f4f6f9;
+}
+
+/* ---- 顶部蓝色渐变遮罩 ---- */
+.auth-page::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 180px;
+  background: linear-gradient(to bottom, #004098 -30%, transparent 100%);
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* ---- 底部半幅背景图，由下到上渐隐 ---- */
+.auth-page::before {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 50%;
+  background: url('../../public/images/back4.png') center bottom/cover no-repeat; /* stylelint-disable-next-line */
+  mask-image: linear-gradient(to top, rgba(0,0,0,0.5) 0%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to top, rgba(0,0,0,1) 0%, transparent 100%);
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* ---- 右上角导航链接 ---- */
+.auth-top-nav {
+  position: absolute;
+  top: 30px;
+  right: 80px;
+  z-index: 3;
+  display: flex;
+  gap: 24px;
+  font-size: 14px;
+}
+
+.auth-top-nav a {
+  color: #fff;
+  padding: 4px 0;
+  border-bottom: 2px solid transparent;
+  transition: border-color 0.2s;
+}
+
+.auth-top-nav a:hover {
+  border-bottom-color: #004098;
+}
+
+.auth-top-nav .active {
+  color: #004098;
+  border-bottom-color: #004098;
+}
+
+/* ---- 左上角校徽 ---- */
+.auth-emblem-top {
+  position: absolute;
+  top: 25px;
+  left: 80px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.auth-emblem-top img {
+  width: 230px;
+  object-fit: contain;
+}
+
+/* ---- 右侧区域：品牌文字 + 登录卡片 ---- */
+.auth-right {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 200px;
+  white-space: nowrap;
+}
+
+.auth-hero {
+    position: relative;
+    text-align: center;
+  max-width: 480px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.auth-hero h1 {
+    position: relative;
+    z-index: 1;
+  font-size: 52px;
+  font-weight: 600;
+  color: #004098;
+  letter-spacing: 8px;
+  margin: 0 0 12px;
+  line-height: 1.3;
+  font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+}
+
+.auth-hero .hero-subtitle {
+    position: relative;
+    z-index: 1;
+  font-size: 15px;
+  font-weight: 400;
+  color: #1a5fa8;
+  letter-spacing: 3px;
+  margin-bottom: 36px;
+}
+
+.auth-hero .hero-motto {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+
+.auth-hero .hero-motto img {
+    height: 68px;
+    width: auto;
+}
+
+/* runzx装饰：持续旋转的底层背景 */
+@keyframes spin {
+    from { transform: translate(-50%, -56%) rotate(0deg); }
+    to { transform: translate(-50%, -56%) rotate(360deg); }
+}
+
+.hero-decor {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    opacity: 0.5;
+    height: 460px;
+    width: auto;
+    z-index: 0;
+    pointer-events: none;
+    animation: spin 30s linear infinite;
+}
+
+/* ---- 登录卡片 ---- */
+.auth-card {
+  width: 455px;
+  background: rgba(255, 255, 255, 0.5);
+    border-radius: 16px;
+  padding: 44px 40px 36px;
+  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.08);
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
+}
+
+.auth-card .card-title {
+  text-align: center;
+  margin-bottom: 32px;
+}
+
+.auth-card .card-title h3 {
+  font-size: 19px;
+  font-weight: 500;
+  color: #1a1a1a;
+  margin: 0 0 6px;
+  letter-spacing: 1px;
+}
+
+.auth-card .card-title .card-sub {
+  font-size: 12px;
+  color: #999;
+  letter-spacing: 1px;
+}
+
+/* 表单 */
+.auth-card .ant-form-item {
+  margin-bottom: 20px;
+}
+
+.auth-card .ant-input-affix-wrapper {
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+
+.auth-card .ant-input-affix-wrapper:focus,
+.auth-card .ant-input-affix-wrapper-focused {
+  border-color: #004098;
+  box-shadow: 0 0 0 2px rgba(0, 91, 172, 0.1);
+}
+
+/* 按钮 */
+.auth-btn {
+  width: 100%;
+  height: 42px;
+  border-radius: 6px;
+  font-size: 14px;
+  letter-spacing: 2px;
+  background: #004098;
+  border: none;
+  margin-top: 4px;
+}
+
+.auth-btn:hover {
+  background: #004a8d !important;
+}
+
+/* 底部切换链接 */
+.auth-card .card-switch {
+  text-align: center;
+  margin-top: 24px;
+  font-size: 13px;
+  color: #4a4a4a;
+}
+
+.auth-card .card-switch a {
+  color: #004098;
+  margin-left: 4px;
+}
+
+/* ---- 响应式 ---- */
+@media (max-width: 1008px) {
+  .auth-hero {
+    display: none;
+  }
+
+  .auth-page {
+    justify-content: center;
+  }
+
+  .auth-card {
+    margin-right: 0;
+    padding: 32px 24px;
+  }
+}
