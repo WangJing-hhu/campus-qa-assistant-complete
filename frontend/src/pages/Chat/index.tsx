@@ -1,506 +1,312 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
-import { message, Spin } from 'antd'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Button, Dropdown, Empty, Input, message, Spin, Tag } from 'antd'
+import {
+  CopyOutlined,
+  DeleteOutlined,
+  EditOutlined,
+  FileSearchOutlined,
+  MessageOutlined,
+  MoreOutlined,
+  PlusOutlined,
+  ReloadOutlined,
+  SearchOutlined,
+  SendOutlined,
+  StopOutlined,
+} from '@ant-design/icons'
 import { useAuthStore } from '../../store/auth'
 import {
-  sendChatStream,
-  getConversations,
-  getConversationDetail,
-  updateConversationTitle,
   deleteConversation,
+  getConversationDetail,
+  getConversations,
+  sendChatStream,
+  updateConversationTitle,
 } from '../../api/chat'
 import { useChatStream } from '../../hooks/useChatStream'
-import type {
-  Conversation,
-  ChatSource,
-  StreamMeta,
-} from '../../types/chat'
+import type { ChatSource, Conversation, StreamMeta } from '../../types/chat'
 import '../../styles/chat.css'
-
-// ===== 聊天页面容器 =====
-// 负责：会话管理、消息流、SSE解析、状态分发
-// 孙凤摇的聊天组件通过 props 接入
 
 interface MessageItem {
   role: 'user' | 'assistant'
   content: string
   sources?: ChatSource[]
   recordId?: number
+  model?: string
+  latencyMs?: number
+  status?: string
 }
+
+const SUGGESTIONS = [
+  '河海大学的校训是什么？',
+  '知识库中有哪些校园办事资料？',
+  '请概括最新上传文档的主要内容',
+]
 
 export function ChatPage() {
   const { isLoggedIn } = useAuthStore()
-
-  // 会话
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [activeConversationId, setActiveConversationId] = useState<number | null>(null)
   const [convPage, setConvPage] = useState(1)
   const [convTotal, setConvTotal] = useState(0)
   const [convLoading, setConvLoading] = useState(false)
-
-  // 消息
+  const [conversationKeyword, setConversationKeyword] = useState('')
   const [messages, setMessages] = useState<MessageItem[]>([])
   const [sending, setSending] = useState(false)
   const [streamingText, setStreamingText] = useState('')
   const [streamingSources, setStreamingSources] = useState<ChatSource[]>([])
+  const [streamModel, setStreamModel] = useState('qwen-plus')
   const [error, setError] = useState<string | null>(null)
-
-  // 详情加载
   const [detailLoading, setDetailLoading] = useState(false)
+  const [draft, setDraft] = useState('')
 
-  const inputRef = useRef<HTMLTextAreaElement>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const mounted = useRef(true)
   const currentConversationId = useRef<number | null>(null)
-
   const { startStream, stopStream } = useChatStream()
 
-  useEffect(() => {
-    return () => { mounted.current = false }
-  }, [])
+  useEffect(() => () => { mounted.current = false }, [])
+  useEffect(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }), [messages, streamingText])
 
-  // ===== 加载会话列表 =====
-  const loadConversations = useCallback(async (page: number) => {
+  const loadConversations = useCallback(async (page = 1, keyword = '') => {
     setConvLoading(true)
     try {
-      const result = await getConversations({ page, size: 20 })
+      const result = await getConversations({ page, size: 20, keyword: keyword || undefined })
       if (!mounted.current) return
       setConversations(result.records ?? [])
       setConvTotal(result.total ?? 0)
       setConvPage(result.current ?? page)
-    } catch {
-      // request.ts 拦截器统一提示
     } finally {
       if (mounted.current) setConvLoading(false)
     }
   }, [])
 
-  useEffect(() => {
-    loadConversations(1)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  useEffect(() => { void loadConversations(1) }, [loadConversations])
 
-  // ===== 加载会话详情 =====
   const loadConversationDetail = useCallback(async (id: number) => {
     setDetailLoading(true)
     setError(null)
     try {
       const detail = await getConversationDetail(id)
       if (!mounted.current) return
-      // 每条 ChatRecord 展开为 用户问题 + 助手回答 两条消息
-      const msgs: MessageItem[] = []
-      for (const r of (detail.records || [])) {
-        if (r.question) {
-          msgs.push({ role: 'user', content: r.question, recordId: r.id })
-        }
-        if (r.answer || r.status === 'FAILED' || r.status === 'INTERRUPTED') {
-          const suffix = r.status === 'INTERRUPTED'
-            ? '\n\n[回答已停止]'
-            : r.status === 'FAILED' ? '\n\n[回答生成失败，请重新提问]' : ''
-          msgs.push({
+      const next: MessageItem[] = []
+      for (const record of detail.records ?? []) {
+        if (record.question) next.push({ role: 'user', content: record.question, recordId: record.id })
+        if (record.answer || record.status !== 'COMPLETED') {
+          next.push({
             role: 'assistant',
-            content: `${r.answer || ''}${suffix}`,
-            sources: r.sourceDocs || [],
-            recordId: r.id,
+            content: record.answer || record.errorMessage || '本次回答未能完成',
+            sources: record.sourceDocs || [],
+            recordId: record.id,
+            model: record.model,
+            latencyMs: record.latencyMs,
+            status: record.status,
           })
         }
       }
-      setMessages(msgs)
+      setMessages(next)
       setActiveConversationId(id)
       currentConversationId.current = id
-    } catch {
-      // request.ts 统一提示
     } finally {
       if (mounted.current) setDetailLoading(false)
     }
   }, [])
 
-  // ===== 新建会话 =====
   const handleNewChat = useCallback(() => {
+    stopStream()
     setMessages([])
     setActiveConversationId(null)
     currentConversationId.current = null
     setStreamingText('')
     setStreamingSources([])
     setError(null)
-    inputRef.current?.focus()
-  }, [])
+    setDraft('')
+  }, [stopStream])
 
-  // ===== 发送消息 =====
-  const handleSend = useCallback(async (question: string) => {
-    if (!question.trim() || sending) return
-
+  const handleSend = useCallback(async (rawQuestion: string) => {
+    const question = rawQuestion.trim()
+    if (!question || sending) return
+    setDraft('')
     setError(null)
     setSending(true)
     setStreamingText('')
     setStreamingSources([])
-
-    // 添加用户消息
-    const userMsg: MessageItem = { role: 'user', content: question }
-    setMessages((prev) => [...prev, userMsg])
+    setMessages((previous) => [...previous, { role: 'user', content: question }])
 
     let fullAnswer = ''
     let sources: ChatSource[] = []
-
+    let model = 'qwen-plus'
     await startStream(
-      (signal) =>
-        sendChatStream(
-          {
-            question,
-            conversationId: currentConversationId.current ?? undefined,
-          },
-          signal,
-        ),
+      (signal) => sendChatStream({ question, conversationId: currentConversationId.current ?? undefined }, signal),
       {
         onMeta: (meta: StreamMeta) => {
-          if (!mounted.current) return
+          model = meta.model || model
+          setStreamModel(model)
           sources = meta.sources || []
           setStreamingSources(sources)
-          // 首问时更新 conversationId
           if (!currentConversationId.current && meta.conversationId) {
             currentConversationId.current = meta.conversationId
             setActiveConversationId(meta.conversationId)
-            loadConversations(1) // 刷新侧栏
+            void loadConversations(1, conversationKeyword)
           }
         },
-        onToken: (text: string) => {
+        onSources: (nextSources) => { sources = nextSources; setStreamingSources(nextSources) },
+        onToken: (text) => { fullAnswer += text; setStreamingText(fullAnswer) },
+        onDone: (recordId) => {
           if (!mounted.current) return
-          fullAnswer += text
-          setStreamingText(fullAnswer)
+          setMessages((previous) => [...previous, { role: 'assistant', content: fullAnswer, sources, recordId, model, status: 'COMPLETED' }])
+          setSending(false)
+          setStreamingText('')
+          setStreamingSources([])
+          void loadConversations(1, conversationKeyword)
         },
-        onDone: (recordId: number) => {
+        onError: (reason) => {
           if (!mounted.current) return
           setSending(false)
-          // 添加助手消息，保存后端返回的 recordId
-          setMessages((prev) => [
-            ...prev,
-            {
-              role: 'assistant',
-              content: fullAnswer,
-              sources,
-              recordId,
-            },
-          ])
+          setError(reason)
+          if (fullAnswer) setMessages((previous) => [...previous, { role: 'assistant', content: fullAnswer, sources, model, status: 'INTERRUPTED' }])
           setStreamingText('')
           setStreamingSources([])
         },
-        onError: (msg: string) => {
-          if (!mounted.current) return
-          setSending(false)
-          setError(msg)
-          if (fullAnswer) {
-            // 保留已收到的内容
-            setMessages((prev) => [
-              ...prev,
-              {
-                role: 'assistant',
-                content: fullAnswer + '\n\n[回答中断]',
-                sources,
-                recordId: undefined,
-              },
-            ])
-          }
-          setStreamingText('')
-        },
       },
     )
-  }, [sending, startStream, loadConversations])
+  }, [conversationKeyword, loadConversations, sending, startStream])
 
-  // ===== 切换会话 =====
-  const handleSelectConversation = useCallback((id: number) => {
-    if (id === activeConversationId) return
-    // 如果有正在进行的生成，先停止
-    stopStream()
-    setSending(false)
-    setStreamingText('')
-    loadConversationDetail(id)
-  }, [activeConversationId, stopStream, loadConversationDetail])
-
-  // ===== 删除会话 =====
-  const handleDeleteConversation = useCallback(async (id: number) => {
-    try {
-      await deleteConversation(id)
-      message.success('会话已删除')
-      if (id === activeConversationId) {
-        handleNewChat()
-      }
-      loadConversations(convPage)
-    } catch {
-      // request.ts 统一提示
-    }
-  }, [activeConversationId, convPage, loadConversations, handleNewChat])
-
-  // ===== 重命名会话 =====
-  const handleRename = useCallback(async (id: number, title: string) => {
-    try {
-      await updateConversationTitle(id, title)
-      message.success('标题已更新')
-      loadConversations(convPage)
-    } catch {
-      // request.ts 统一提示
-    }
-  }, [convPage, loadConversations])
-
-  // ===== 停止生成 =====
   const handleStop = useCallback(() => {
     stopStream()
     setSending(false)
-    // 保留已流式输出的内容
     if (streamingText) {
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: 'assistant',
-          content: streamingText,
-          sources: streamingSources,
-          recordId: undefined,
-        },
-      ])
-      setStreamingText('')
-      setStreamingSources([])
+      setMessages((previous) => [...previous, { role: 'assistant', content: streamingText, sources: streamingSources, model: streamModel, status: 'INTERRUPTED' }])
     }
-  }, [stopStream, streamingText, streamingSources])
+    setStreamingText('')
+    setStreamingSources([])
+  }, [stopStream, streamModel, streamingSources, streamingText])
 
-  // ===== 未登录 =====
-  if (!isLoggedIn()) {
-    return (
-      <div style={{ textAlign: 'center', padding: 60 }}>
-        <h2>请先登录</h2>
-        <p style={{ color: '#888' }}>登录后可使用智能问答功能</p>
-      </div>
-    )
-  }
+  const handleDeleteConversation = useCallback(async (id: number) => {
+    await deleteConversation(id)
+    message.success('会话已删除')
+    if (id === activeConversationId) handleNewChat()
+    await loadConversations(convPage, conversationKeyword)
+  }, [activeConversationId, convPage, conversationKeyword, handleNewChat, loadConversations])
 
-  // 孙凤摇组件接入时的 props（提前声明避免 TS 报未使用）
-  void handleRename; // 孙凤摇侧栏重命名功能使用
+  const handleRename = useCallback(async (id: number, oldTitle: string) => {
+    const title = window.prompt('请输入新的会话标题', oldTitle)?.trim()
+    if (!title || title === oldTitle) return
+    await updateConversationTitle(id, title)
+    message.success('会话标题已更新')
+    await loadConversations(convPage, conversationKeyword)
+  }, [convPage, conversationKeyword, loadConversations])
 
-  // 会话侧栏: conversations, convLoading, convPage, convTotal, activeConversationId
-  //           onSelect: handleSelectConversation, onDelete: handleDeleteConversation
-  //           onRename: handleRename, onNew: handleNewChat, onPageChange
-  // 消息列表: messages, streamingText, sending, detailLoading, error, sources
-  // 输入区: onSend: handleSend, onStop: handleStop, sending, disabled
+  const lastQuestion = useMemo(() => [...messages].reverse().find((item) => item.role === 'user')?.content, [messages])
+
+  if (!isLoggedIn()) return <Empty className="chat-login-empty" description="登录后可使用智能问答" />
 
   return (
-    <div className="chat-shell" style={{ display: 'flex', height: 'calc(100vh - 120px)', gap: 0 }}>
-      {/* 左侧会话栏 — 孙凤摇组件挂载位置 */}
-      <div className="chat-sidebar" style={{ width: 280, borderRight: '1px solid #f0f0f0', overflow: 'auto', flexShrink: 0 }}>
-        <div style={{ padding: 16, borderBottom: '1px solid #f0f0f0' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <h3 style={{ margin: 0 }}>会话列表</h3>
-            <button
-              onClick={handleNewChat}
-              style={{ border: 0, borderRadius: 6, background: '#005bac', color: '#fff', padding: '5px 9px', cursor: 'pointer' }}
-            >
-              + 新会话
-            </button>
-          </div>
-          <span style={{ fontSize: 12, color: '#888' }}>共 {convTotal} 个会话</span>
+    <div className="chat-page">
+      <aside className="chat-sidebar">
+        <div className="chat-sidebar-head">
+          <div><span className="chat-eyebrow">CONVERSATIONS</span><h2>问答历史</h2></div>
+          <Button type="primary" shape="circle" icon={<PlusOutlined />} onClick={handleNewChat} title="新建会话" />
         </div>
-        {convLoading ? (
-          <div style={{ textAlign: 'center', padding: 40 }}><Spin /></div>
-        ) : (
-          <div style={{ padding: 8 }}>
-            {conversations.map((c) => (
-              <div
-                key={c.id}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  padding: '8px 12px',
-                  borderRadius: 6,
-                  background: c.id === activeConversationId ? '#e8f0fe' : 'transparent',
-                  marginBottom: 4,
-                  cursor: 'pointer',
-                }}
-              >
-                <div
-                  onClick={() => handleSelectConversation(c.id)}
-                  onDoubleClick={() => {
-                    const title = window.prompt('请输入新的会话标题', c.title)
-                    if (title?.trim()) handleRename(c.id, title.trim())
-                  }}
-                  style={{ flex: 1, overflow: 'hidden' }}
-                  title="单击打开，双击重命名"
-                >
-                  <div style={{ fontSize: 14, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {c.title}
-                  </div>
-                  <div style={{ fontSize: 11, color: '#999', marginTop: 2 }}>
-                    {c.recordCount} 条记录
-                  </div>
-                </div>
-                <span
-                  onClick={(e) => { e.stopPropagation(); handleDeleteConversation(c.id) }}
-                  style={{ color: '#ccc', fontSize: 16, cursor: 'pointer', padding: '0 4px' }}
-                  title="删除会话"
-                >
-                  ×
-                </span>
-              </div>
-            ))}
-            {conversations.length === 0 && (
-              <div style={{ textAlign: 'center', padding: 20, color: '#999' }}>暂无会话</div>
-            )}
-          </div>
-        )}
-      </div>
+        <Input
+          allowClear
+          prefix={<SearchOutlined />}
+          placeholder="搜索历史会话"
+          value={conversationKeyword}
+          onChange={(event) => setConversationKeyword(event.target.value)}
+          onPressEnter={() => void loadConversations(1, conversationKeyword)}
+          className="chat-history-search"
+        />
+        <div className="chat-conversation-list">
+          {convLoading ? <Spin className="chat-list-spinner" /> : conversations.length ? conversations.map((conversation) => (
+            <div key={conversation.id} className={`chat-conversation ${conversation.id === activeConversationId ? 'is-active' : ''}`}>
+              <button onClick={() => { if (conversation.id !== activeConversationId) { stopStream(); setSending(false); void loadConversationDetail(conversation.id) } }}>
+                <MessageOutlined />
+                <span><strong>{conversation.title}</strong><small>{conversation.recordCount} 轮问答 · {conversation.updateTime}</small></span>
+              </button>
+              <Dropdown trigger={['click']} menu={{ items: [
+                { key: 'rename', icon: <EditOutlined />, label: '重命名', onClick: () => void handleRename(conversation.id, conversation.title) },
+                { key: 'delete', icon: <DeleteOutlined />, danger: true, label: '删除', onClick: () => void handleDeleteConversation(conversation.id) },
+              ] }}><Button type="text" size="small" icon={<MoreOutlined />} /></Dropdown>
+            </div>
+          )) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无会话" />}
+        </div>
+        <div className="chat-sidebar-foot">共 {convTotal} 个会话</div>
+      </aside>
 
-      {/* 右侧消息区 — 孙凤摇组件挂载位置 */}
-      <div className="chat-main" style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-        {/* 消息列表 */}
-        <div style={{ flex: 1, overflow: 'auto', padding: 24 }}>
-          {detailLoading ? (
-            <div style={{ textAlign: 'center', padding: 60 }}><Spin /></div>
-          ) : messages.length === 0 && !streamingText ? (
-            <div style={{ textAlign: 'center', padding: 60, color: '#888' }}>
-              <h2>智能问答</h2>
-              <p>向澜知提问，获取基于官方资料的准确回答</p>
+      <main className="chat-main">
+        <header className="chat-main-head">
+          <div className="chat-assistant-mark">澜</div>
+          <div><h1>澜知智能问答</h1><p><span className="online-dot" /> 基于校内知识库 · 回答可追溯</p></div>
+          <Tag color="blue">{streamModel}</Tag>
+        </header>
+
+        <section className="chat-messages">
+          {detailLoading ? <Spin className="chat-detail-spinner" /> : messages.length === 0 && !streamingText ? (
+            <div className="chat-welcome">
+              <div className="welcome-mark"><FileSearchOutlined /></div>
+              <span className="chat-eyebrow">TRUSTED CAMPUS ANSWERS</span>
+              <h2>你好，我是澜知</h2>
+              <p>我会依据知识库中的河海校园资料回答，并标注可以核查的来源。</p>
+              <div className="suggestion-grid">{SUGGESTIONS.map((item) => <button key={item} onClick={() => void handleSend(item)}>{item}<SendOutlined /></button>)}</div>
             </div>
           ) : (
             <>
-              {messages.map((msg, i) => (
-                <div
-                  key={i}
-                  style={{
-                    marginBottom: 20,
-                    display: 'flex',
-                    justifyContent: msg.role === 'user' ? 'flex-end' : 'flex-start',
-                  }}
-                >
-                  <div
-                    className="chat-bubble"
-                    style={{
-                      maxWidth: '70%',
-                      padding: '12px 16px',
-                      borderRadius: 12,
-                      background: msg.role === 'user' ? '#005bac' : '#f0f2f5',
-                      color: msg.role === 'user' ? '#fff' : '#333',
-                      whiteSpace: 'pre-wrap',
-                      wordBreak: 'break-word',
-                    }}
-                  >
-                    {msg.content}
-                    {msg.sources && msg.sources.length > 0 && <SourceCards sources={msg.sources} />}
-                  </div>
-                </div>
-              ))}
-              {/* 流式生成中的临时气泡 */}
-              {streamingText && (
-                <div style={{ marginBottom: 20, display: 'flex', justifyContent: 'flex-start' }}>
-                  <div className="chat-bubble" style={{
-                    maxWidth: '70%', padding: '12px 16px', borderRadius: 12,
-                    background: '#f0f2f5', color: '#333', whiteSpace: 'pre-wrap',
-                    wordBreak: 'break-word',
-                  }}>
-                    {streamingText}
-                    <span style={{ animation: 'blink 1s infinite', color: '#005bac' }}>|</span>
-                  </div>
-                </div>
-              )}
+              {messages.map((item, index) => <ChatMessage key={`${item.recordId || 'local'}-${index}`} item={item} onRetry={item.role === 'assistant' && index === messages.length - 1 && item.status !== 'COMPLETED' && lastQuestion ? () => void handleSend(lastQuestion) : undefined} />)}
+              {(sending || streamingText) && <ChatMessage item={{ role: 'assistant', content: streamingText || '正在检索知识库…', sources: streamingSources, model: streamModel }} streaming />}
             </>
           )}
-          {error && (
-            <div style={{ textAlign: 'center', color: '#e74c3c', padding: 12, fontSize: 13 }}>
-              {error}
-            </div>
-          )}
+          {error && <div className="chat-error"><span>{error}</span>{lastQuestion && <Button type="link" icon={<ReloadOutlined />} onClick={() => void handleSend(lastQuestion)}>重新生成</Button>}</div>}
           <div ref={messagesEndRef} />
-        </div>
+        </section>
 
-        {/* 输入区 */}
-        <div style={{ borderTop: '1px solid #f0f0f0', padding: '16px 24px' }}>
-          <div className="chat-composer" style={{ display: 'flex', gap: 12 }}>
-            <textarea
-              ref={inputRef}
-              placeholder="输入问题，Enter 发送，Shift+Enter 换行"
-              rows={2}
+        <footer className="chat-composer-wrap">
+          <div className="chat-composer">
+            <Input.TextArea
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              placeholder="输入校园问题，Enter 发送，Shift + Enter 换行"
+              autoSize={{ minRows: 2, maxRows: 6 }}
               disabled={sending}
-              style={{
-                flex: 1, resize: 'none', borderRadius: 8, padding: '10px 14px',
-                border: '1px solid #d9d9d9', fontSize: 14, outline: 'none',
-                fontFamily: 'inherit',
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault()
-                  const input = e.currentTarget
-                  handleSend(input.value)
-                  input.value = ''
-                }
-              }}
+              onPressEnter={(event) => { if (!event.shiftKey) { event.preventDefault(); void handleSend(draft) } }}
             />
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {sending ? (
-                <button
-                  onClick={handleStop}
-                  style={{
-                    padding: '8px 20px', borderRadius: 8, border: '1px solid #e74c3c',
-                    background: '#fff', color: '#e74c3c', cursor: 'pointer', fontSize: 14,
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  停止
-                </button>
-              ) : (
-                <button
-                  onClick={() => {
-                    const input = inputRef.current
-                    if (input) {
-                      handleSend(input.value)
-                      input.value = ''
-                    }
-                  }}
-                  style={{
-                    padding: '8px 20px', borderRadius: 8, border: 'none',
-                    background: '#005bac', color: '#fff', cursor: 'pointer', fontSize: 14,
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  发送
-                </button>
-              )}
-            </div>
+            {sending ? <Button danger icon={<StopOutlined />} onClick={handleStop}>停止</Button> : <Button type="primary" icon={<SendOutlined />} disabled={!draft.trim()} onClick={() => void handleSend(draft)}>发送</Button>}
           </div>
-        </div>
-      </div>
+          <small>澜知仅依据已入库资料作答，重要信息请结合来源原文核验。</small>
+        </footer>
+      </main>
     </div>
+  )
+}
+
+function ChatMessage({ item, streaming = false, onRetry }: { item: MessageItem; streaming?: boolean; onRetry?: () => void }) {
+  const isUser = item.role === 'user'
+  const copy = () => navigator.clipboard.writeText(item.content).then(() => message.success('已复制'))
+  return (
+    <article className={`chat-message ${isUser ? 'is-user' : 'is-assistant'}`}>
+      <div className="message-avatar">{isUser ? '我' : '澜'}</div>
+      <div className="message-column">
+        <div className="message-meta"><strong>{isUser ? '你' : '澜知'}</strong>{!isUser && item.model && <span>{item.model}</span>}{item.latencyMs != null && <span>{(item.latencyMs / 1000).toFixed(1)}s</span>}</div>
+        <div className={`message-bubble ${item.status === 'FAILED' ? 'is-failed' : ''}`}>
+          <div className="message-content">{item.content}{streaming && <i className="typing-caret" />}</div>
+          {!isUser && item.sources && item.sources.length > 0 && <SourceCards sources={item.sources} />}
+        </div>
+        {!streaming && <div className="message-actions"><Button type="text" size="small" icon={<CopyOutlined />} onClick={copy}>复制</Button>{onRetry && <Button type="text" size="small" icon={<ReloadOutlined />} onClick={onRetry}>重试</Button>}</div>}
+      </div>
+    </article>
   )
 }
 
 function SourceCards({ sources }: { sources: ChatSource[] }) {
   return (
-    <div style={{ marginTop: 12, display: 'grid', gap: 8 }}>
-      {sources.map((source) => {
-        const body = (
-          <div style={{ borderTop: '1px solid rgba(0,0,0,.08)', paddingTop: 8 }}>
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-              <strong style={{ color: '#005bac' }}>[{source.index}] {source.title}</strong>
-              {source.sourceUrl && (
-                <span style={{ color: '#389e0d', fontSize: 11, border: '1px solid #b7eb8f', borderRadius: 10, padding: '1px 6px' }}>
-                  官方来源
-                </span>
-              )}
-              {source.validityStatus === 'OUTDATED' && (
-                <span style={{ color: '#d46b08', fontSize: 11 }}>可能已过期</span>
-              )}
-            </div>
-            <div style={{ color: '#666', fontSize: 11, marginTop: 3 }}>
-              {source.sourceSite || source.sourceDomain || source.fileName}
-              {source.publishedAt ? ` · 发布于 ${source.publishedAt}` : ''}
-              {typeof source.score === 'number' ? ` · 相关度 ${(source.score * 100).toFixed(0)}%` : ''}
-            </div>
-            {source.content && (
-              <div style={{ color: '#777', fontSize: 11, marginTop: 4, lineHeight: 1.5 }}>
-                {source.content.length > 140 ? `${source.content.slice(0, 140)}…` : source.content}
-              </div>
-            )}
-          </div>
-        )
-        return source.sourceUrl ? (
-          <a key={`${source.docId}-${source.index}`} href={source.sourceUrl} target="_blank" rel="noreferrer" style={{ textDecoration: 'none', color: 'inherit' }}>
-            {body}
-          </a>
-        ) : <div key={`${source.docId}-${source.index}`}>{body}</div>
-      })}
-    </div>
+    <details className="source-panel" open>
+      <summary><FileSearchOutlined /> 参考来源 <span>{sources.length}</span></summary>
+      <div className="source-list">{sources.map((source) => {
+        const href = source.sourceUrl || `/api/doc/${source.docId}/preview`
+        return <a key={`${source.docId}-${source.index}`} href={href} target="_blank" rel="noreferrer" className="source-card">
+          <span className="source-index">{source.index}</span>
+          <span><strong>{source.title || source.fileName}</strong><small>{source.fileName}{source.pageNumber ? ` · 第 ${source.pageNumber} 页` : ''}{source.chunkIndex != null ? ` · 片段 ${source.chunkIndex + 1}` : ''}</small><em>{source.content?.slice(0, 120)}{source.content?.length > 120 ? '…' : ''}</em></span>
+          <Tag color="blue">{Math.round((source.score || 0) * 100)}%</Tag>
+        </a>
+      })}</div>
+    </details>
   )
 }

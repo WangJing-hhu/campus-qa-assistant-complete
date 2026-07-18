@@ -10,8 +10,22 @@ export default function App() {
       locale={zhCN}
       theme={{
         token: {
-          colorPrimary: '#005BAC',
-          borderRadius: 8,
+          colorPrimary: '#1769aa',
+          colorInfo: '#1769aa',
+          colorSuccess: '#2d8a64',
+          colorWarning: '#b98232',
+          colorError: '#cf4c4c',
+          colorText: '#1d2b3a',
+          colorTextSecondary: '#687789',
+          colorBgLayout: '#f3f6f9',
+          borderRadius: 10,
+          fontSize: 14,
+          controlHeight: 38,
+        },
+        components: {
+          Layout: { headerBg: '#ffffff', siderBg: '#0f2f4d' },
+          Menu: { darkItemBg: '#0f2f4d', darkItemSelectedBg: '#1d6097' },
+          Table: { headerBg: '#f4f7fa', headerColor: '#34475a' },
         },
       }}
     >

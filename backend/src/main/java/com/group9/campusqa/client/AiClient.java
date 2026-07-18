@@ -60,4 +60,8 @@ public class AiClient {
                 DeleteResponse.class
         ).getBody();
     }
+
+    public HealthResponse health() {
+        return restTemplate.getForObject(aiBaseUrl + "/health", HealthResponse.class);
+    }
 }

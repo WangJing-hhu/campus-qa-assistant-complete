@@ -14,6 +14,7 @@ import type {
 export function uploadDocument(
   file: File,
   title?: string,
+  onProgress?: (percent: number) => void,
 ): Promise<DocumentItem> {
   const form = new FormData()
   form.append('file', file)
@@ -22,6 +23,10 @@ export function uploadDocument(
   }
   return request.post('/doc/upload', form, {
     headers: { 'Content-Type': 'multipart/form-data' },
+    onUploadProgress: (event) => {
+      if (!event.total) return
+      onProgress?.(Math.round((event.loaded * 100) / event.total))
+    },
   })
 }
 

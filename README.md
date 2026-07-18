@@ -7,11 +7,11 @@
 ## 已实现功能
 
 - 用户注册、登录、BCrypt 密码散列、JWT 鉴权、角色和用户管理
-- PDF、DOC、DOCX、TXT、Markdown 上传、预览、下载、替换、删除和失败重试
+- PDF、DOC、DOCX、TXT、Markdown 上传、真实进度、预览、下载、替换、筛选、批量删除和失败重试
 - DOC 由 Java/Apache POI 转为受控临时 TXT，再交给 Python 处理
 - 文档异步提取、切分、Embedding、FAISS 入库和状态回调
 - 同步问答与 `POST + fetch + ReadableStream` 的 SSE 流式问答
-- `meta → token → done/error` 标准事件，支持停止生成
+- `meta → sources → token → done/error` 标准事件，兼容 Spring SSE 无空格帧并支持停止生成
 - TopK 检索、阈值过滤、上下文构造和 `[1][2]` 来源编号
 - 无有效来源时不调用大模型，固定回答“根据现有资料，暂未找到相关信息。”
 - 会话创建、重命名、删除、历史恢复和用户数据隔离

@@ -47,8 +47,8 @@ public class PromptBuilder {
     private final String noSourcesInstruction;
 
     public PromptBuilder(
-            @Value("${campus-qa.prompt.system:你是澜知·河海校园智能知识平台的问答助手，只能根据提供的参考资料回答。"
-                    + "请严格依据参考资料中的信息作答，不得补充任何未在资料中出现的事实、数据或推测。}") String systemPrompt,
+            @Value("${campus-qa.prompt.system:你是‘澜知’，面向河海大学师生的校园智能知识助手。"
+                    + "你必须依据系统提供的参考资料回答，资料不足时应如实说明，不得编造。}") String systemPrompt,
             @Value("${campus-qa.prompt.no-sources-instruction:当前没有可用的参考资料，"
                     + "请直接回复\"根据现有资料，暂未找到相关信息\"，不要做任何额外解释。}") String noSourcesInstruction) {
         this.systemPrompt = systemPrompt;

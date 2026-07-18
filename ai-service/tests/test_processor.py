@@ -51,6 +51,9 @@ def test_process_pdf():
     path = str(FIXTURES / "test.pdf")
     count = processor.process(doc_id, path, "PDF测试")
     assert count > 0
+    pdf_metadata = [item for item in vector_store.metadata if item["doc_id"] == doc_id]
+    assert pdf_metadata
+    assert all(item["page_number"] >= 1 for item in pdf_metadata)
 
 
 def test_search():

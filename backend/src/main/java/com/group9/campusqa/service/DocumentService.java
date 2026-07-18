@@ -11,7 +11,7 @@ import java.util.Map;
 
 public interface DocumentService {
 
-    Page<DocumentVO> queryPage(int page, int size, String keyword, String status);
+    Page<DocumentVO> queryPage(int page, int size, String keyword, String status, String fileType);
 
     DocumentVO queryById(Long id);
 

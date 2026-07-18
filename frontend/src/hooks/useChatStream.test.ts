@@ -56,4 +56,30 @@ describe('useChatStream', () => {
 
     expect(onError).toHaveBeenCalledWith('连接中断')
   })
+
+  it('parses Spring SseEmitter frames without spaces after colons', async () => {
+    const onMeta = vi.fn()
+    const onSources = vi.fn()
+    const onToken = vi.fn()
+    const onDone = vi.fn()
+    const onError = vi.fn()
+    const { result } = renderHook(() => useChatStream())
+    const response = streamResponse([
+      'event:meta\ndata:{"conversationId":3,"recordId":4,"sources":[]}\n\n',
+      'event:sources\ndata:{"sources":[{"index":1,"docId":8,"title":"校训"}]}\n\n',
+      'event:token\ndata:{"text":"回答"}\n\nevent:done\ndata:{"recordId":4}\n\n',
+    ])
+
+    await act(async () => {
+      await result.current.startStream(async () => response, {
+        onMeta, onSources, onToken, onDone, onError,
+      })
+    })
+
+    expect(onMeta).toHaveBeenCalledWith(expect.objectContaining({ conversationId: 3 }))
+    expect(onSources).toHaveBeenCalledWith([expect.objectContaining({ docId: 8 })])
+    expect(onToken).toHaveBeenCalledWith('回答')
+    expect(onDone).toHaveBeenCalledWith(4)
+    expect(onError).not.toHaveBeenCalled()
+  })
 })

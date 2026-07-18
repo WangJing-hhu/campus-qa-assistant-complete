@@ -34,6 +34,7 @@ class SearchResult(BaseModel):
     content: str
     doc_id: int
     chunk_idx: int
+    page_number: Optional[int] = None
     title: str
     file_name: str
     score: float

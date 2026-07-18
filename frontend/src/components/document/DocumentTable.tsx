@@ -37,6 +37,8 @@ interface DocumentTableProps {
   onDownload: (document: DocumentItem) => void
   onReprocess: (document: DocumentItem) => void
   onDelete: (document: DocumentItem) => void
+  selectedIds?: React.Key[]
+  onSelectionChange?: (ids: React.Key[]) => void
 }
 
 /** 格式化处理阶段为中文，为空时返回 "—" */
@@ -63,6 +65,8 @@ export function DocumentTable({
   onDownload,
   onReprocess,
   onDelete,
+  selectedIds = [],
+  onSelectionChange,
 }: DocumentTableProps) {
   const columns: ColumnsType<DocumentItem> = [
     {
@@ -162,6 +166,14 @@ export function DocumentTable({
       pagination={tablePagination}
       scroll={{ x: 1200 }}
       locale={{ emptyText: '暂无文档数据' }}
+      rowSelection={onSelectionChange ? {
+        selectedRowKeys: selectedIds,
+        onChange: onSelectionChange,
+        getCheckboxProps: (record) => ({
+          disabled: record.status === 'PENDING' || record.status === 'PROCESSING',
+          name: record.title,
+        }),
+      } : undefined}
     />
   )
 }

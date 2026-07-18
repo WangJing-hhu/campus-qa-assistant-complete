@@ -167,6 +167,8 @@ public class RagService {
             source.setDocId(result.getDocId());
             source.setTitle(result.getTitle());
             source.setFileName(result.getFileName());
+            source.setPageNumber(result.getPageNumber());
+            source.setChunkIndex(result.getChunkIdx());
             source.setScore(result.getScore());
             source.setContent(result.getContent());
             source.setSourceUrl(result.getSourceUrl());
@@ -238,6 +240,7 @@ public class RagService {
 
         public Long getConversationId() { return conversation.getId(); }
         public Long getRecordId() { return record.getId(); }
+        public String getModel() { return record.getModel(); }
         public List<SourceVO> getSources() { return sources; }
     }
 }
