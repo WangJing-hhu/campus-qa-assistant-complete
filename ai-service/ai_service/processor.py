@@ -89,7 +89,7 @@ class DocumentProcessor:
 
         self._callback(callback_url, doc_id, "EMBEDDING", "PROCESSING")
 
-        batch_size = 20
+        batch_size = embedding_service.MAX_BATCH_SIZE
         all_vectors = []
         chunks = [entry[0] for entry in chunk_entries]
         for i in range(0, len(chunks), batch_size):

@@ -64,7 +64,9 @@ export function ChatPage() {
   const { startStream, stopStream } = useChatStream()
 
   useEffect(() => () => { mounted.current = false }, [])
-  useEffect(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }), [messages, streamingText])
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }, [messages, streamingText])
 
   const loadConversations = useCallback(async (page = 1, keyword = '') => {
     setConvLoading(true)

@@ -58,7 +58,12 @@ public class DocumentServiceImpl extends ServiceImpl<KbDocumentMapper, KbDocumen
 
         doc.setStatus(request.getStatus() != null ? request.getStatus() : "FAILED");
         if (request.getChunkCount() != null) doc.setChunkCount(request.getChunkCount());
-        if (request.getErrorMessage() != null) doc.setErrorMessage(request.getErrorMessage());
+        if (request.getErrorMessage() != null) {
+            doc.setErrorMessage(request.getErrorMessage());
+        } else if ("PROCESSING".equals(request.getStatus())
+                || "COMPLETED".equals(request.getStatus())) {
+            doc.setErrorMessage(null);
+        }
         if (request.getStage() != null) doc.setProcessStage(request.getStage());
         
         this.updateById(doc);

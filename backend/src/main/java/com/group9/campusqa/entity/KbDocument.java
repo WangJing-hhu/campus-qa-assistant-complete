@@ -1,6 +1,7 @@
 package com.group9.campusqa.entity;
 
 import com.baomidou.mybatisplus.annotation.FieldFill;
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -53,6 +54,7 @@ public class KbDocument {
     private String processStage;
 
     /** 失败原因 */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String errorMessage;
 
     // ── Day5 官网来源字段（可选） ──────────────────────────
