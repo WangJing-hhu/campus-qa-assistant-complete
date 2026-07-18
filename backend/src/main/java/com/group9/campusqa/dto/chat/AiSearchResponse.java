@@ -28,6 +28,8 @@ public class AiSearchResponse {
         private String fileName;
         @JsonProperty("chunk_idx")
         private Integer chunkIdx;
+        @JsonProperty("page_number")
+        private Integer pageNumber;
         private String content;
         private Double score;
 
@@ -61,6 +63,9 @@ public class AiSearchResponse {
 
         public Integer getChunkIdx() { return chunkIdx; }
         public void setChunkIdx(Integer chunkIdx) { this.chunkIdx = chunkIdx; }
+
+        public Integer getPageNumber() { return pageNumber; }
+        public void setPageNumber(Integer pageNumber) { this.pageNumber = pageNumber; }
 
         public String getContent() { return content; }
         public void setContent(String content) { this.content = content; }

@@ -13,6 +13,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -37,17 +38,24 @@ class Day2IntegrationTest {
                 .andExpect(jsonPath("$.data.username").value("alice"))
                 .andExpect(jsonPath("$.data.password").doesNotExist());
 
-        mockMvc.perform(post("/api/user/login")
+        String aliceLogin = mockMvc.perform(post("/api/user/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"username":"alice","password":"alice123"}
                                 """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.token").isNotEmpty());
+                .andExpect(jsonPath("$.data.token").isNotEmpty())
+                .andReturn().getResponse().getContentAsString();
+        String aliceToken = objectMapper.readTree(aliceLogin).path("data").path("token").asText();
 
         mockMvc.perform(get("/api/user/list"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(401));
+
+        mockMvc.perform(get("/api/user/list")
+                        .header("Authorization", "Bearer " + aliceToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(403));
 
         String adminLogin = mockMvc.perform(post("/api/user/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -83,6 +91,20 @@ class Day2IntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.records.length()").value(3));
+
+        mockMvc.perform(put("/api/user/2/status")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"status":0}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value(0));
+
+        mockMvc.perform(get("/api/user/me")
+                        .header("Authorization", "Bearer " + aliceToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(403));
 
         mockMvc.perform(delete("/api/user/1")
                         .header("Authorization", "Bearer " + token))

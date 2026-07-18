@@ -7,6 +7,8 @@ export interface ChatSource {
   docId: number
   title: string
   fileName: string
+  pageNumber?: number
+  chunkIndex?: number
   score: number
   content: string
   sourceUrl?: string
@@ -29,6 +31,9 @@ export interface ChatRecord {
   answer: string
   sourceDocs: ChatSource[]
   status: string
+  model?: string
+  latencyMs?: number
+  errorMessage?: string
   createTime: string
 }
 
@@ -63,6 +68,7 @@ export interface ChatResponse {
 export interface StreamMeta {
   conversationId: number
   recordId: number
+  model?: string
   sources: ChatSource[]
 }
 

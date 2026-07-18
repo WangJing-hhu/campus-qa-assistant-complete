@@ -12,6 +12,7 @@ import {
 } from '@ant-design/icons'
 import { useAuthStore } from '../store/auth'
 import type { MenuProps } from 'antd'
+import '../styles/app-shell.css'
 
 const { Header, Sider, Content } = Layout
 
@@ -50,29 +51,17 @@ export function AdminLayout() {
         : '/admin'
 
   return (
-    <Layout style={{ minHeight: '100vh' }}>
+    <Layout className="app-shell">
       <Sider
         trigger={null}
         collapsible
         collapsed={collapsed}
         width={220}
-        style={{ background: '#001529' }}
+        className="app-sider"
       >
-        <div
-          style={{
-            height: 56,
-            display: 'flex',
-            alignItems: 'center',
-            paddingLeft: collapsed ? 24 : 28,
-            color: '#fff',
-            fontSize: collapsed ? 14 : 16,
-            fontWeight: 500,
-            letterSpacing: 1,
-            overflow: 'hidden',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {collapsed ? 'HHU' : '河海大学 · 问答助手'}
+        <div className={`app-brand ${collapsed ? 'is-collapsed' : ''}`}>
+          <span className="app-brand-mark">澜</span>
+          {!collapsed && <span><strong>澜知</strong><small>LANZHI · HHU</small></span>}
         </div>
 
         <Menu
@@ -81,47 +70,31 @@ export function AdminLayout() {
           selectedKeys={[selectedKey]}
           items={menuItems}
           onClick={({ key }) => navigate(key)}
-          style={{ background: 'transparent', borderInlineEnd: 'none' }}
+          className="app-menu"
         />
       </Sider>
 
       <Layout>
-        <Header
-          style={{
-            padding: '0 24px',
-            background: '#fff',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            borderBottom: '1px solid #f0f0f0',
-            height: 56,
-          }}
-        >
+        <Header className="app-header">
           <Button
             type="text"
             icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
             onClick={() => setCollapsed(!collapsed)}
           />
 
+          <div className="app-header-copy">
+            <span>让校园知识有据可循</span>
+          </div>
+
           <Dropdown menu={{ items: userMenuItems }} placement="bottomRight">
-            <span style={{ cursor: 'pointer', fontSize: 13, color: '#595959' }}>
-              {user?.username}
-              <span style={{ color: '#bbb', marginLeft: 8, fontSize: 12 }}>
-                {isAdmin() ? '管理员' : '用户'}
-              </span>
+            <span className="app-user-chip">
+              <span className="app-user-avatar">{user?.username?.slice(0, 1).toUpperCase()}</span>
+              <span><strong>{user?.username}</strong><small>{isAdmin() ? '管理员' : '校园用户'}</small></span>
             </span>
           </Dropdown>
         </Header>
 
-        <Content
-          style={{
-            margin: 20,
-            padding: 24,
-            background: '#fff',
-            borderRadius: 6,
-            minHeight: 280,
-          }}
-        >
+        <Content className="app-content">
           <Outlet />
         </Content>
       </Layout>

@@ -1,5 +1,5 @@
 import { Modal, Descriptions, Alert, Button, Space } from 'antd'
-import { ReloadOutlined, FileTextOutlined } from '@ant-design/icons'
+import { ReloadOutlined, FileTextOutlined, EditOutlined } from '@ant-design/icons'
 import type { DocumentItem, ProcessStage } from '../../types/document'
 import { formatFileSize, formatTime } from './documentUtils'
 import { DocumentStatusTag } from './DocumentStatusTag'
@@ -24,6 +24,7 @@ interface DocumentDetailModalProps {
   onClose: () => void
   onPreview: (document: DocumentItem) => void
   onReprocess: (document: DocumentItem) => void
+  onRename: (document: DocumentItem) => void
 }
 
 /**
@@ -39,6 +40,7 @@ export function DocumentDetailModal({
   onClose,
   onPreview,
   onReprocess,
+  onRename,
 }: DocumentDetailModalProps) {
   if (!document) {
     return (
@@ -75,6 +77,9 @@ export function DocumentDetailModal({
   const footer = (
     <Space>
       <Button onClick={onClose}>关闭</Button>
+      {!isProcessing && (
+        <Button icon={<EditOutlined />} onClick={() => onRename(document)}>修改标题</Button>
+      )}
       {status === 'COMPLETED' && (
         <Button
           icon={<FileTextOutlined />}

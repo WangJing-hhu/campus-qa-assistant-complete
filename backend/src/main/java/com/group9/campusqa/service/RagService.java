@@ -8,8 +8,10 @@ import com.group9.campusqa.client.AiClient;
 import com.group9.campusqa.dto.AiSearchRequest;
 import com.group9.campusqa.dto.chat.AiSearchResponse;
 import com.group9.campusqa.dto.chat.ChatRequest;
+import com.group9.campusqa.entity.KbDocument;
 import com.group9.campusqa.entity.QaConversation;
 import com.group9.campusqa.entity.QaRecord;
+import com.group9.campusqa.mapper.KbDocumentMapper;
 import com.group9.campusqa.vo.chat.ChatResponse;
 import com.group9.campusqa.vo.chat.SourceVO;
 import org.springframework.beans.factory.annotation.Value;
@@ -17,7 +19,10 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
@@ -29,6 +34,7 @@ public class RagService {
     private final PromptBuilder promptBuilder;
     private final LlmClient llmClient;
     private final ChatHistoryService historyService;
+    private final KbDocumentMapper documentMapper;
     private final ObjectMapper objectMapper;
     private final int topK;
     private final double scoreThreshold;
@@ -38,6 +44,7 @@ public class RagService {
             PromptBuilder promptBuilder,
             LlmClient llmClient,
             ChatHistoryService historyService,
+            KbDocumentMapper documentMapper,
             ObjectMapper objectMapper,
             @Value("${campus-qa.rag.top-k:5}") int topK,
             @Value("${campus-qa.rag.score-threshold:0.70}") double scoreThreshold) {
@@ -45,6 +52,7 @@ public class RagService {
         this.promptBuilder = promptBuilder;
         this.llmClient = llmClient;
         this.historyService = historyService;
+        this.documentMapper = documentMapper;
         this.objectMapper = objectMapper;
         this.topK = Math.max(1, Math.min(topK, 20));
         this.scoreThreshold = Math.max(-1.0, Math.min(scoreThreshold, 1.0));
@@ -148,14 +156,33 @@ public class RagService {
     private List<AiSearchResponse.SearchResult> retrieve(String question) {
         AiSearchRequest request = new AiSearchRequest();
         request.setQuestion(question);
-        request.setTopK(topK);
+        request.setTopK(Math.min(20, topK * 4));
         AiSearchResponse response = aiClient.searchForChat(request);
         if (response == null || response.getResults() == null) return List.of();
-        return response.getResults().stream()
+        List<AiSearchResponse.SearchResult> candidates = response.getResults().stream()
                 .filter(result -> result.getScore() != null && result.getScore() >= scoreThreshold)
                 .sorted(Comparator.comparing(AiSearchResponse.SearchResult::getScore).reversed())
-                .limit(topK)
                 .toList();
+        List<AiSearchResponse.SearchResult> valid = new ArrayList<>();
+        Set<String> seenChunks = new HashSet<>();
+        for (AiSearchResponse.SearchResult result : candidates) {
+            if (result.getDocId() == null || result.getChunkIdx() == null) continue;
+            KbDocument document = documentMapper.selectById(result.getDocId());
+            if (document == null || !"COMPLETED".equals(document.getStatus())) continue;
+            String key = sourceFingerprint(result);
+            if (!seenChunks.add(key)) continue;
+            valid.add(result);
+            if (valid.size() >= topK) break;
+        }
+        return valid;
+    }
+
+    private String sourceFingerprint(AiSearchResponse.SearchResult result) {
+        String title = result.getTitle() == null ? result.getFileName() : result.getTitle();
+        String normalizedTitle = title == null ? "" : title.strip().toLowerCase(Locale.ROOT);
+        String normalizedContent = result.getContent() == null
+                ? "" : result.getContent().replaceAll("\\s+", " ").strip();
+        return normalizedTitle + ":" + result.getPageNumber() + ":" + normalizedContent;
     }
 
     private List<SourceVO> toSources(List<AiSearchResponse.SearchResult> results) {
@@ -167,6 +194,8 @@ public class RagService {
             source.setDocId(result.getDocId());
             source.setTitle(result.getTitle());
             source.setFileName(result.getFileName());
+            source.setPageNumber(result.getPageNumber());
+            source.setChunkIndex(result.getChunkIdx());
             source.setScore(result.getScore());
             source.setContent(result.getContent());
             source.setSourceUrl(result.getSourceUrl());
@@ -238,6 +267,7 @@ public class RagService {
 
         public Long getConversationId() { return conversation.getId(); }
         public Long getRecordId() { return record.getId(); }
+        public String getModel() { return record.getModel(); }
         public List<SourceVO> getSources() { return sources; }
     }
 }

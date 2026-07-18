@@ -65,26 +65,33 @@ class DocumentProcessor:
         self._callback(callback_url, doc_id, "EXTRACTING", "PROCESSING")
 
         try:
-            text = file_reader.extract(path)
+            sections = file_reader.extract_sections(path)
         except Exception as e:
             self._callback(callback_url, doc_id, "EXTRACTING", "FAILED", str(e))
             raise
 
-        if not text or len(text.strip()) < 10:
+        if not sections or sum(len(section.text.strip()) for section in sections) < 10:
             self._callback(callback_url, doc_id, "EXTRACTING", "FAILED", "文本内容为空")
             raise ValueError("文本内容为空")
 
         self._callback(callback_url, doc_id, "SPLITTING", "PROCESSING")
 
-        chunks = self.splitter.split_text(text)
-        if not chunks:
+        chunk_entries: list[tuple[str, int | None]] = []
+        for section in sections:
+            chunk_entries.extend(
+                (chunk, section.page_number)
+                for chunk in self.splitter.split_text(section.text)
+                if chunk.strip()
+            )
+        if not chunk_entries:
             self._callback(callback_url, doc_id, "SPLITTING", "FAILED", "切分结果为空")
             raise ValueError("切分结果为空")
 
         self._callback(callback_url, doc_id, "EMBEDDING", "PROCESSING")
 
-        batch_size = 20
+        batch_size = embedding_service.MAX_BATCH_SIZE
         all_vectors = []
+        chunks = [entry[0] for entry in chunk_entries]
         for i in range(0, len(chunks), batch_size):
             batch = chunks[i:i + batch_size]
             vecs = embedding_service.embed(batch)
@@ -97,13 +104,14 @@ class DocumentProcessor:
             key: value for key, value in (source_metadata or {}).items() if value is not None
         }
         metas = []
-        for i, chunk in enumerate(chunks):
+        for i, (chunk, page_number) in enumerate(chunk_entries):
             meta = {
                 "doc_id": doc_id,
                 "chunk_idx": i,
                 "content": chunk,
                 "title": title,
                 "file_name": file_name,
+                "page_number": page_number,
                 **source_metadata,
             }
             metas.append(meta)

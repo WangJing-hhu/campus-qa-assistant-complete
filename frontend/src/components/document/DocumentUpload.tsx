@@ -46,10 +46,7 @@ export function DocumentUpload({ onSuccess }: DocumentUploadProps) {
 
     setUploading(true)
     try {
-      // 进度模拟（antd Upload 用 onProgress 上报）
-      onProgress?.({ percent: 30 })
-
-      await uploadDocument(uploadFile)
+      await uploadDocument(uploadFile, undefined, (percent) => onProgress?.({ percent }))
 
       onProgress?.({ percent: 100 })
       upSuccess?.(uploadFile)

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { Card, message } from 'antd'
+import { Button, Card, message, Modal, Tag } from 'antd'
+import { CloudUploadOutlined, DatabaseOutlined, DeleteOutlined, FileDoneOutlined, WarningOutlined } from '@ant-design/icons'
 import { useAuthStore } from '../../store/auth'
 import {
   getDocumentList,
@@ -30,7 +31,7 @@ const POLL_INTERVAL = 3000
 function getPreviewKind(fileType: string): PreviewKind {
   const lower = fileType.toLowerCase()
   if (lower === 'pdf') return 'pdf'
-  if (lower === 'txt' || lower === 'md') return 'txt'
+  if (lower === 'txt' || lower === 'md' || lower === 'doc' || lower === 'docx') return 'txt'
   return 'unsupported'
 }
 
@@ -49,6 +50,7 @@ export function KnowledgeBase() {
   // 已应用的条件（实际用于 API 请求）
   const [appliedKeyword, setAppliedKeyword] = useState('')
   const [appliedStatus, setAppliedStatus] = useState<string>('')
+  const [appliedFileType, setAppliedFileType] = useState<string>('')
 
   // 列表状态
   const [docs, setDocs] = useState<DocumentItem[]>([])
@@ -57,6 +59,8 @@ export function KnowledgeBase() {
   const [pageSize, setPageSize] = useState(10)
   const [loading, setLoading] = useState(false)
   const [actionLoadingId, setActionLoadingId] = useState<number | null>(null)
+  const [selectedIds, setSelectedIds] = useState<React.Key[]>([])
+  const [batchDeleting, setBatchDeleting] = useState(false)
 
   // 弹窗状态
   const [selectedDocument, setSelectedDocument] = useState<DocumentItem | null>(null)
@@ -109,6 +113,7 @@ export function KnowledgeBase() {
     p: number,
     kw: string,
     st: string,
+    ft: string,
     options?: { silent?: boolean; size?: number },
   ) => {
     const silent = options?.silent ?? false
@@ -122,10 +127,12 @@ export function KnowledgeBase() {
         size,
         keyword: kw || undefined,
         status: st || undefined,
+        fileType: ft || undefined,
       }
       const result: PageResult<DocumentItem> = await getDocumentList(params)
       if (!mounted.current) return
       setDocs(result.records ?? [])
+      setSelectedIds((previous) => previous.filter((id) => (result.records ?? []).some((doc) => doc.id === id)))
       setTotal(result.total ?? 0)
       setPage(result.current ?? p)
       pollErrorCount.current = 0
@@ -147,7 +154,7 @@ export function KnowledgeBase() {
 
   // ===== 首次加载 =====
   useEffect(() => {
-    loadList(1, appliedKeyword, appliedStatus)
+    loadList(1, appliedKeyword, appliedStatus, appliedFileType)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -158,7 +165,7 @@ export function KnowledgeBase() {
     )
     if (hasProcessing && !pollTimer.current) {
       pollTimer.current = setInterval(() => {
-        loadList(page, appliedKeyword, appliedStatus, { silent: true })
+        loadList(page, appliedKeyword, appliedStatus, appliedFileType, { silent: true })
       }, POLL_INTERVAL)
     }
     if (!hasProcessing && pollTimer.current) {
@@ -172,20 +179,22 @@ export function KnowledgeBase() {
         pollTimer.current = null
       }
     }
-  }, [docs, page, appliedKeyword, appliedStatus, loadList])
+  }, [docs, page, appliedKeyword, appliedStatus, appliedFileType, loadList])
 
   // ===== 搜索：Toolbar 点击搜索或按 Enter 时调用 =====
-  const handleSearch = (kw: string, st: string) => {
+  const handleSearch = (kw: string, st: string, ft: string) => {
     setAppliedKeyword(kw)
     setAppliedStatus(st)
-    loadList(1, kw, st)
+    setAppliedFileType(ft)
+    loadList(1, kw, st, ft)
   }
 
   // ===== 重置：Toolbar 点击重置时调用 =====
   const handleReset = () => {
     setAppliedKeyword('')
     setAppliedStatus('')
-    loadList(1, '', '')
+    setAppliedFileType('')
+    loadList(1, '', '', '')
   }
 
   // ===== 分页（pageSize 变化时 page 回退到 1） =====
@@ -194,12 +203,12 @@ export function KnowledgeBase() {
     setPageSize(nextPageSize)
     const targetPage = pageSizeChanged ? 1 : nextPage
     setPage(targetPage)
-    loadList(targetPage, appliedKeyword, appliedStatus, { size: nextPageSize })
+    loadList(targetPage, appliedKeyword, appliedStatus, appliedFileType, { size: nextPageSize })
   }
 
   // ===== 上传成功后刷新 =====
   const handleUploadSuccess = () => {
-    loadList(1, appliedKeyword, appliedStatus)
+    loadList(1, appliedKeyword, appliedStatus, appliedFileType)
   }
 
   // ===== 删除 =====
@@ -211,7 +220,7 @@ export function KnowledgeBase() {
       const remaining = total - 1
       const newPage =
         remaining <= (page - 1) * pageSize && page > 1 ? page - 1 : page
-      loadList(newPage, appliedKeyword, appliedStatus)
+      loadList(newPage, appliedKeyword, appliedStatus, appliedFileType)
     } catch {
       // request.ts 统一提示
     } finally {
@@ -227,12 +236,49 @@ export function KnowledgeBase() {
       message.success('已开始重新处理')
       setDetailOpen(false)
       setSelectedDocument(null)
-      loadList(page, appliedKeyword, appliedStatus)
+      loadList(page, appliedKeyword, appliedStatus, appliedFileType)
     } catch {
       // request.ts 统一提示
     } finally {
       if (mounted.current) setActionLoadingId(null)
     }
+  }
+
+  const handleRename = async (doc: DocumentItem) => {
+    const title = window.prompt('请输入新的文档标题（修改后会同步重建知识索引）', doc.title)?.trim()
+    if (!title || title === doc.title) return
+    setActionLoadingId(doc.id)
+    try {
+      await updateDocument(doc.id, { title })
+      message.success('标题已更新，正在重建知识索引')
+      handleCloseDetail()
+      loadList(page, appliedKeyword, appliedStatus, appliedFileType)
+    } finally {
+      if (mounted.current) setActionLoadingId(null)
+    }
+  }
+
+  const handleBatchDelete = () => {
+    if (!selectedIds.length) return
+    Modal.confirm({
+      centered: true,
+      title: `删除选中的 ${selectedIds.length} 个文档？`,
+      content: '文档原文件和对应向量索引将一并删除，此操作不可恢复。',
+      okText: '确认删除',
+      cancelText: '取消',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        setBatchDeleting(true)
+        try {
+          await Promise.all(selectedIds.map((id) => deleteDocument(Number(id))))
+          message.success(`已删除 ${selectedIds.length} 个文档`)
+          setSelectedIds([])
+          await loadList(1, appliedKeyword, appliedStatus, appliedFileType)
+        } finally {
+          if (mounted.current) setBatchDeleting(false)
+        }
+      },
+    })
   }
 
   // ===== 打开详情（防竞态：请求序号 + 活动文档 ID 双重校验） =====
@@ -388,7 +434,19 @@ export function KnowledgeBase() {
 
   return (
     <div className="kb-page">
-      <div className="kb-section">
+      <header className="kb-page-header">
+        <div><span>KNOWLEDGE BASE</span><h1>校园知识库</h1><p>统一沉淀校园资料，处理完成后即可用于可追溯智能问答。</p></div>
+        <Tag color="blue" icon={<DatabaseOutlined />}>向量知识索引</Tag>
+      </header>
+
+      <section className="kb-stats">
+        <div><DatabaseOutlined /><span><small>当前结果</small><strong>{total}</strong></span></div>
+        <div><FileDoneOutlined /><span><small>已完成</small><strong>{docs.filter((doc) => doc.status === 'COMPLETED').length}</strong></span></div>
+        <div><WarningOutlined /><span><small>处理异常</small><strong>{docs.filter((doc) => doc.status === 'FAILED').length}</strong></span></div>
+      </section>
+
+      <div className="kb-section kb-upload-panel">
+        <div className="kb-panel-title"><CloudUploadOutlined /><span><strong>上传知识文档</strong><small>文件上传后将自动完成提取、切分和向量化</small></span></div>
         <DocumentUpload onSuccess={handleUploadSuccess} />
       </div>
 
@@ -400,7 +458,7 @@ export function KnowledgeBase() {
         />
       </Card>
 
-      <Card className="kb-section" title="文档列表">
+      <Card className="kb-section kb-table-card" title={<span>文档列表 <small>共 {total} 项</small></span>} extra={selectedIds.length ? <Button danger size="small" icon={<DeleteOutlined />} loading={batchDeleting} onClick={handleBatchDelete}>批量删除（{selectedIds.length}）</Button> : null}>
         <DocumentTable
           data={docs}
           loading={loading}
@@ -414,6 +472,8 @@ export function KnowledgeBase() {
           onDownload={handleDownload}
           onReprocess={handleReprocess}
           onDelete={handleDelete}
+          selectedIds={selectedIds}
+          onSelectionChange={setSelectedIds}
         />
       </Card>
 
@@ -427,6 +487,7 @@ export function KnowledgeBase() {
           handleOpenPreview(doc)
         }}
         onReprocess={handleReprocess}
+        onRename={handleRename}
       />
 
       <DocumentPreviewModal

@@ -24,7 +24,7 @@ export function LoginPage() {
         createTime: '',
       })
       message.success('登录成功')
-      navigate('/admin')
+      navigate(data.role === 'admin' ? '/admin' : '/chat')
     } catch {
       // request.ts 拦截器统一处理
     } finally {
@@ -48,8 +48,8 @@ export function LoginPage() {
       {/* 右侧：品牌文字 + 登录卡片 */}
       <div className="auth-right">
         <div className="auth-hero">
-          <h1>校园问答助手</h1>
-          <div className="hero-subtitle">知识管理与智能问答平台</div>
+          <h1>澜知</h1>
+          <div className="hero-subtitle">河海校园智能知识平台</div>
           <div className="hero-motto">
               <img src="/images/xiaox.svg" alt="艰苦朴素 实事求是 严格要求 勇于探索" />
           </div>

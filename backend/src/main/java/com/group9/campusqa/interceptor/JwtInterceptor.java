@@ -3,6 +3,8 @@ package com.group9.campusqa.interceptor;
 import com.group9.campusqa.common.ResultCode;
 import com.group9.campusqa.context.UserContext;
 import com.group9.campusqa.exception.BizException;
+import com.group9.campusqa.entity.User;
+import com.group9.campusqa.mapper.UserMapper;
 import com.group9.campusqa.util.JwtUtil;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.http.HttpServletRequest;
@@ -13,8 +15,12 @@ import org.springframework.web.servlet.HandlerInterceptor;
 @Component
 public class JwtInterceptor implements HandlerInterceptor {
     private final JwtUtil jwtUtil;
+    private final UserMapper userMapper;
 
-    public JwtInterceptor(JwtUtil jwtUtil) { this.jwtUtil = jwtUtil; }
+    public JwtInterceptor(JwtUtil jwtUtil, UserMapper userMapper) {
+        this.jwtUtil = jwtUtil;
+        this.userMapper = userMapper;
+    }
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
@@ -27,11 +33,19 @@ public class JwtInterceptor implements HandlerInterceptor {
         }
         try {
             Claims claims = jwtUtil.parse(authorization.substring(7));
+            Long userId = Long.valueOf(claims.getSubject());
+            User user = userMapper.selectById(userId);
+            if (user == null) {
+                throw new BizException(ResultCode.UNAUTHORIZED, "用户不存在或登录已失效");
+            }
+            if (user.getStatus() == null || user.getStatus() != 1) {
+                throw new BizException(ResultCode.FORBIDDEN, "账号已被禁用");
+            }
             UserContext.set(new UserContext.CurrentUser(
-                    Long.valueOf(claims.getSubject()),
-                    claims.get("username", String.class),
-                    claims.get("role", String.class)));
+                    user.getId(), user.getUsername(), user.getRole()));
             return true;
+        } catch (BizException e) {
+            throw e;
         } catch (Exception e) {
             throw new BizException(ResultCode.UNAUTHORIZED, "登录令牌无效或已过期");
         }

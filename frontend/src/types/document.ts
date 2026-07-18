@@ -40,6 +40,7 @@ export interface DocumentListParams {
   size: number
   keyword?: string
   status?: string
+  fileType?: string
 }
 
 /** 分页结果 */

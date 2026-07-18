@@ -125,10 +125,11 @@ public class DocumentController {
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) String status
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String fileType
     ){
         checkAdminRole();
-        return Result.success(documentService.queryPage(page, size, keyword, status));
+        return Result.success(documentService.queryPage(page, size, keyword, status, fileType));
     }
     
     @GetMapping("/{id}")

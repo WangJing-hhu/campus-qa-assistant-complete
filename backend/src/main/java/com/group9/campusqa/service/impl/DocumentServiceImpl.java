@@ -26,10 +26,14 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.net.URLEncoder;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import org.apache.poi.hwpf.extractor.WordExtractor;
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
+import org.apache.poi.xwpf.extractor.XWPFWordExtractor;
 
 @Service
 public class DocumentServiceImpl extends ServiceImpl<KbDocumentMapper, KbDocument> implements DocumentService {
@@ -54,21 +58,29 @@ public class DocumentServiceImpl extends ServiceImpl<KbDocumentMapper, KbDocumen
 
         doc.setStatus(request.getStatus() != null ? request.getStatus() : "FAILED");
         if (request.getChunkCount() != null) doc.setChunkCount(request.getChunkCount());
-        if (request.getErrorMessage() != null) doc.setErrorMessage(request.getErrorMessage());
+        if (request.getErrorMessage() != null) {
+            doc.setErrorMessage(request.getErrorMessage());
+        } else if ("PROCESSING".equals(request.getStatus())
+                || "COMPLETED".equals(request.getStatus())) {
+            doc.setErrorMessage(null);
+        }
         if (request.getStage() != null) doc.setProcessStage(request.getStage());
         
         this.updateById(doc);
     }
     @Override
-    public Page<DocumentVO> queryPage(int page, int size, String keyword, String status) {
+    public Page<DocumentVO> queryPage(int page, int size, String keyword, String status, String fileType) {
         LambdaQueryWrapper<KbDocument> wrapper = new LambdaQueryWrapper<>();
 
         if (StringUtils.hasText(keyword)) {
-            wrapper.like(KbDocument::getTitle, keyword)
-                   .or().like(KbDocument::getOriginalName, keyword);
+            wrapper.and(query -> query.like(KbDocument::getTitle, keyword)
+                   .or().like(KbDocument::getOriginalName, keyword));
         }
         if (StringUtils.hasText(status)) {
             wrapper.eq(KbDocument::getStatus, status);
+        }
+        if (StringUtils.hasText(fileType)) {
+            wrapper.eq(KbDocument::getFileType, fileType.toLowerCase());
         }
         wrapper.orderByDesc(KbDocument::getCreateTime);
 
@@ -210,7 +222,29 @@ public class DocumentServiceImpl extends ServiceImpl<KbDocumentMapper, KbDocumen
         // 4. 处理文件名中文乱码
         String encodedName = URLEncoder.encode(doc.getOriginalName(), "UTF-8").replaceAll("\\+", "%20");
 
-        // 5. 设置响应头
+        // 5. Word 在线预览转换为纯文本，下载仍返回原始文件。
+        if (!isDownload && ("doc".equalsIgnoreCase(doc.getFileType())
+                || "docx".equalsIgnoreCase(doc.getFileType()))) {
+            response.setContentType("text/plain;charset=UTF-8");
+            response.setHeader("Content-Disposition", "inline; filename*=UTF-8''" + encodedName + ".txt");
+            String text;
+            try (FileInputStream input = new FileInputStream(file)) {
+                if ("doc".equalsIgnoreCase(doc.getFileType())) {
+                    try (WordExtractor extractor = new WordExtractor(input)) {
+                        text = extractor.getText();
+                    }
+                } else {
+                    try (XWPFDocument word = new XWPFDocument(input);
+                         XWPFWordExtractor extractor = new XWPFWordExtractor(word)) {
+                        text = extractor.getText();
+                    }
+                }
+            }
+            response.getOutputStream().write(text.getBytes(StandardCharsets.UTF_8));
+            return;
+        }
+
+        // 6. 设置响应头
         if (isDownload) {
             // 下载模式：作为附件
             response.setContentType("application/octet-stream");
@@ -226,7 +260,7 @@ public class DocumentServiceImpl extends ServiceImpl<KbDocumentMapper, KbDocumen
             response.setHeader("Content-Disposition", "inline; filename*=UTF-8''" + encodedName);
         }
 
-        // 6. 将文件流写入 HTTP 响应
+        // 7. 将文件流写入 HTTP 响应
         try (FileInputStream fis = new FileInputStream(file);
              OutputStream os = response.getOutputStream()) {
             byte[] buffer = new byte[8192];

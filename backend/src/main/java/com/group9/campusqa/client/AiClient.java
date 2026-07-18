@@ -11,25 +11,25 @@ import org.springframework.web.client.RestTemplate;
 public class AiClient {
 
     private final RestTemplate restTemplate;
+    private final String aiBaseUrl;
+    private final String internalToken;
 
-    @Value("${campus-qa.ai.base-url}")
-    private String aiBaseUrl;
-
-    @Value("${campus-qa.ai.callback-token}")
-    private String internalToken;
-
-    // 🌟 修复 8：增加连接和响应超时
-    public AiClient() {
+    public AiClient(
+            @Value("${campus-qa.ai.base-url}") String aiBaseUrl,
+            @Value("${campus-qa.ai.callback-token}") String internalToken,
+            @Value("${campus-qa.ai.connect-timeout:5}") int connectTimeoutSeconds,
+            @Value("${campus-qa.ai.response-timeout:120}") int responseTimeoutSeconds) {
+        this.aiBaseUrl = aiBaseUrl;
+        this.internalToken = internalToken;
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(15000); // 15秒连接超时
-        factory.setReadTimeout(60000);    // 60秒响应超时
+        factory.setConnectTimeout(Math.max(1, connectTimeoutSeconds) * 1000);
+        factory.setReadTimeout(Math.max(1, responseTimeoutSeconds) * 1000);
         this.restTemplate = new RestTemplate(factory);
     }
 
     private HttpHeaders headers() {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        // 🌟 修复 1：改为 X-Internal-Token
         headers.set("X-Internal-Token", internalToken);
         return headers;
     }
@@ -59,5 +59,9 @@ public class AiClient {
                 entity,
                 DeleteResponse.class
         ).getBody();
+    }
+
+    public HealthResponse health() {
+        return restTemplate.getForObject(aiBaseUrl + "/health", HealthResponse.class);
     }
 }

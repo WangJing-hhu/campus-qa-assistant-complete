@@ -21,11 +21,15 @@ import java.io.IOException;
 import java.util.Map;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** 校园问答同步与 SSE 流式接口。 */
 @RestController
 @RequestMapping("/api/chat")
 public class ChatController {
+
+    private static final Logger log = LoggerFactory.getLogger(ChatController.class);
 
     private final RagService ragService;
     private final Executor chatExecutor;
@@ -72,7 +76,9 @@ public class ChatController {
             send(emitter, "meta", Map.of(
                     "conversationId", prepared.getConversationId(),
                     "recordId", prepared.getRecordId(),
+                    "model", prepared.getModel(),
                     "sources", prepared.getSources()));
+            send(emitter, "sources", Map.of("sources", prepared.getSources()));
 
             RagService.PreparedChat finalPrepared = prepared;
             var result = ragService.stream(
@@ -98,6 +104,8 @@ public class ChatController {
             serverCompleted.set(true);
             emitter.complete();
         } catch (Exception e) {
+            log.error("流式问答失败: userId={}, conversationId={}", userId,
+                    prepared == null ? null : prepared.getConversationId(), e);
             if (prepared != null && disconnected.get()) {
                 ragService.markInterrupted(prepared, partialAnswer.toString(), startedAt);
                 return;

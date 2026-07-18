@@ -8,6 +8,7 @@ import type { StreamMeta } from '../types/chat'
 
 export interface StreamCallbacks {
   onMeta?: (meta: StreamMeta) => void
+  onSources?: (sources: StreamMeta['sources']) => void
   onToken?: (text: string) => void
   onDone?: (recordId: number) => void
   onError?: (message: string) => void
@@ -63,16 +64,19 @@ export function useChatStream() {
 
             const lines = frame.split('\n')
             let eventType = ''
-            let dataStr = ''
+            const dataLines: string[] = []
 
             for (const line of lines) {
-              if (line.startsWith('event: ')) {
-                eventType = line.slice(7).trim()
-              } else if (line.startsWith('data: ')) {
-                dataStr = line.slice(6)
+              // SSE 规范允许冒号后有或没有一个空格。Spring SseEmitter
+              // 默认输出 `event:meta` / `data:{...}`，不能只兼容带空格格式。
+              if (line.startsWith('event:')) {
+                eventType = line.slice(6).trimStart()
+              } else if (line.startsWith('data:')) {
+                dataLines.push(line.slice(5).trimStart())
               }
             }
 
+            const dataStr = dataLines.join('\n')
             if (!dataStr) continue
 
             try {
@@ -81,6 +85,9 @@ export function useChatStream() {
               switch (eventType) {
                 case 'meta':
                   callbacks.onMeta?.(data as StreamMeta)
+                  break
+                case 'sources':
+                  callbacks.onSources?.(Array.isArray(data) ? data : data.sources || [])
                   break
                 case 'token':
                   callbacks.onToken?.(data.text || '')

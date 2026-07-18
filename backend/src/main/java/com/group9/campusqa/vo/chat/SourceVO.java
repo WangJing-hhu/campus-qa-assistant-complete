@@ -25,6 +25,12 @@ public class SourceVO {
     /** 文档文件名 */
     private String fileName;
 
+    /** PDF 页码；非分页文档为空 */
+    private Integer pageNumber;
+
+    /** 文档内 chunk 序号 */
+    private Integer chunkIndex;
+
     /** 相似度分数 */
     private Double score;
 
@@ -59,6 +65,12 @@ public class SourceVO {
 
     public String getFileName() { return fileName; }
     public void setFileName(String fileName) { this.fileName = fileName; }
+
+    public Integer getPageNumber() { return pageNumber; }
+    public void setPageNumber(Integer pageNumber) { this.pageNumber = pageNumber; }
+
+    public Integer getChunkIndex() { return chunkIndex; }
+    public void setChunkIndex(Integer chunkIndex) { this.chunkIndex = chunkIndex; }
 
     public Double getScore() { return score; }
     public void setScore(Double score) { this.score = score; }

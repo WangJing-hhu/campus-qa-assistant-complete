@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { Spin } from 'antd'
-import { GuestRoute, ProtectedRoute } from './ProtectedRoute'
+import { AdminRoute, GuestRoute, ProtectedRoute } from './ProtectedRoute'
 import { AdminLayout } from '../layouts/AdminLayout'
 
 const LoginPage = lazy(() => import('../pages/Login').then((module) => ({ default: module.LoginPage })))
@@ -9,6 +9,7 @@ const RegisterPage = lazy(() => import('../pages/Register').then((module) => ({ 
 const UserManagement = lazy(() => import('../pages/UserManagement').then((module) => ({ default: module.UserManagement })))
 const KnowledgeBase = lazy(() => import('../pages/KnowledgeBase').then((module) => ({ default: module.KnowledgeBase })))
 const ChatPage = lazy(() => import('../pages/Chat').then((module) => ({ default: module.ChatPage })))
+const Dashboard = lazy(() => import('../pages/Dashboard').then((module) => ({ default: module.Dashboard })))
 
 function PageFallback() {
   return (
@@ -45,23 +46,13 @@ export function AppRouter() {
       <Route
         path="/admin"
         element={
-          <ProtectedRoute>
+          <AdminRoute>
             <AdminLayout />
-          </ProtectedRoute>
+          </AdminRoute>
         }
       >
         {/* 默认：工作台 */}
-        <Route
-          index
-          element={
-            <div style={{ textAlign: 'center', padding: 60 }}>
-              <h2>欢迎使用校园问答助手管理后台</h2>
-              <p style={{ color: '#888', marginTop: 12 }}>
-                请从左侧菜单选择功能模块
-              </p>
-            </div>
-          }
-        />
+        <Route index element={<Dashboard />} />
         <Route path="users" element={<UserManagement />} />
         <Route path="knowledge" element={<KnowledgeBase />} />
       </Route>

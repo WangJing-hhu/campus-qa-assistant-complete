@@ -17,7 +17,7 @@ interface DocumentToolbarProps {
   /** 外部加载状态 */
   loading: boolean
   /** 搜索回调：父容器收到后才请求列表 */
-  onSearch: (keyword: string, status: string) => void
+  onSearch: (keyword: string, status: string, fileType: string) => void
   /** 重置回调：清空条件并重新加载全部数据 */
   onReset: () => void
 }
@@ -37,16 +37,18 @@ export function DocumentToolbar({
 }: DocumentToolbarProps) {
   const [draftKeyword, setDraftKeyword] = useState('')
   const [draftStatus, setDraftStatus] = useState<string>('')
+  const [draftFileType, setDraftFileType] = useState<string>('')
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
-      onSearch(draftKeyword, draftStatus)
+      onSearch(draftKeyword, draftStatus, draftFileType)
     }
   }
 
   const handleReset = () => {
     setDraftKeyword('')
     setDraftStatus('')
+    setDraftFileType('')
     onReset()
   }
 
@@ -73,10 +75,19 @@ export function DocumentToolbar({
         options={STATUS_OPTIONS}
       />
 
+      <Select
+        value={draftFileType || undefined}
+        placeholder="全部类型"
+        onChange={(value) => setDraftFileType(value ?? '')}
+        disabled={loading}
+        allowClear
+        options={['pdf', 'doc', 'docx', 'txt', 'md'].map((value) => ({ value, label: value.toUpperCase() }))}
+      />
+
       <Button
         type="primary"
         icon={<SearchOutlined />}
-        onClick={() => onSearch(draftKeyword, draftStatus)}
+        onClick={() => onSearch(draftKeyword, draftStatus, draftFileType)}
         loading={loading}
       >
         搜索

@@ -7,9 +7,12 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.http.codec.ServerSentEvent;
+import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Flux;
+import reactor.netty.http.client.HttpClient;
+import io.netty.channel.ChannelOption;
 
 import java.time.Duration;
 import java.util.List;
@@ -53,15 +56,24 @@ public class LlmClient {
             @Value("${campus-qa.llm.connect-timeout:10}") int connectTimeout,
             @Value("${campus-qa.llm.response-timeout:60}") int responseTimeout) {
 
+        if (apiKey == null || apiKey.isBlank()) {
+            throw new IllegalStateException("DASHSCOPE_API_KEY must be set");
+        }
+
         this.model = model;
         this.temperature = temperature;
         this.maxTokens = maxTokens;
         this.timeout = Duration.ofSeconds(responseTimeout);
 
+        HttpClient httpClient = HttpClient.create()
+                .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, Math.max(1, connectTimeout) * 1000)
+                .responseTimeout(timeout);
+
         this.llmWebClient = WebClient.builder()
                 .baseUrl(baseUrl)
                 .defaultHeader("Authorization", "Bearer " + apiKey)
                 .defaultHeader("Content-Type", "application/json")
+                .clientConnector(new ReactorClientHttpConnector(httpClient))
                 .build();
 
         log.info("LlmClient 初始化: baseUrl={}, model={}, temperature={}, maxTokens={}, timeout={}s",
