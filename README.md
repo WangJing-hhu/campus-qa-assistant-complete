@@ -1,4 +1,4 @@
-# 河海大学校园智能问答助手
+# 澜知·河海校园智能知识平台
 
 这是一个基于真实知识库的校园 RAG 问答系统，完整覆盖课程 Day1—Day5 的用户体系、知识库管理、异步向量化、检索增强生成、流式回答、来源展示和历史恢复要求。项目由 React、Spring Boot、FastAPI、MySQL、FAISS 与 DashScope 组成。
 
@@ -44,14 +44,14 @@ Copy-Item .env.example .env
 docker compose up --build
 ```
 
-打开 <http://localhost:8080>。默认管理员账号：
+打开 <http://localhost>。默认管理员账号：
 
 ```text
 用户名：admin
 密码：admin123
 ```
 
-首次登录后请立即修改默认密码。MySQL 对宿主机映射为 `3307`，避免与常见的本地 `3306` 冲突。
+首次登录后请立即修改默认密码。MySQL、AI 服务和 Java 后端仅通过 Compose 内部网络互通，不直接暴露到宿主机。
 
 ## 本机开发启动
 
@@ -122,6 +122,7 @@ cd ..\backend
 
 # 前端
 cd ..\frontend
+npm run test
 npm run lint
 npm run build
 ```

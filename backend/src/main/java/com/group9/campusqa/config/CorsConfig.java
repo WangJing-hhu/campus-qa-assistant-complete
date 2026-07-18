@@ -21,6 +21,9 @@ public class CorsConfig {
         // 开发环境：允许 Vite 前端地址
         config.addAllowedOriginPattern("http://localhost:5173");
         config.addAllowedOriginPattern("http://127.0.0.1:5173");
+        // Also allow the legacy local Nginx development port.
+        config.addAllowedOriginPattern("http://localhost:8080");
+        config.addAllowedOriginPattern("http://127.0.0.1:8080");
         // 允许携带 Cookie / Authorization header
         config.setAllowCredentials(true);
         config.addAllowedMethod("*");

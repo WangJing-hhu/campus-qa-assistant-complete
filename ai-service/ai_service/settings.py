@@ -13,6 +13,8 @@ if _ENV_PATH.exists():
 class Settings:
     def __init__(self):
         self.dashscope_api_key: str = os.getenv("DASHSCOPE_API_KEY", "")
+        if not self.dashscope_api_key:
+            raise RuntimeError("DASHSCOPE_API_KEY must be set")
         self.ai_service_port: int = 8000
         self.embedding_model: str = "text-embedding-v3"
         self.embedding_dim: int = 1024
@@ -21,7 +23,9 @@ class Settings:
         self.top_k_default: int = 5
         self.data_dir: str = "data"
         self.upload_dir: str = os.getenv("UPLOAD_DIR", "../storage/uploads")
-        self.callback_token: str = os.getenv("AI_CALLBACK_TOKEN", "day4-internal-callback-token")
+        self.callback_token: str = os.getenv("AI_CALLBACK_TOKEN", "").strip()
+        if not self.callback_token:
+            raise RuntimeError("AI_CALLBACK_TOKEN must be set")
         self.callback_allowed_hosts: set[str] = {
             host.strip().lower()
             for host in os.getenv(

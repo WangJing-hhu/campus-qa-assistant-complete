@@ -1,0 +1,48 @@
+.chat-main {
+  min-width: 0;
+}
+
+@media (max-width: 768px) {
+  .chat-shell {
+    height: calc(100vh - 96px) !important;
+    flex-direction: column;
+  }
+
+  .chat-sidebar {
+    width: 100% !important;
+    max-height: 190px;
+    flex: 0 0 auto;
+    border-right: 0 !important;
+    border-bottom: 1px solid #f0f0f0;
+  }
+
+  .chat-main {
+    min-height: 0;
+  }
+
+  .chat-bubble {
+    max-width: 92% !important;
+  }
+
+  .chat-composer {
+    align-items: stretch;
+  }
+}
+
+@media (max-width: 520px) {
+  .chat-sidebar {
+    max-height: 150px;
+  }
+
+  .chat-composer {
+    flex-direction: column;
+  }
+
+  .chat-composer > div:last-child {
+    flex-direction: row !important;
+  }
+
+  .chat-composer button {
+    width: 100%;
+  }
+}

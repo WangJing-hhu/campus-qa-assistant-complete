@@ -18,7 +18,7 @@ import java.util.List;
  *
  * <p>设计原则（见 PDF §7.4）：
  * <ul>
- *   <li>System：你是河海大学校园问答助手，只能根据提供的参考资料回答。</li>
+ *   <li>System：你是澜知·河海校园智能知识平台的问答助手，只能根据提供的参考资料回答。</li>
  *   <li>资料不足时固定拒答，不得编造。</li>
  *   <li>Context 按 [1][2] 编号，控制在约 6000 tokens。</li>
  *   <li>History 只加入最近 3 轮，明确区分用户与助手。</li>
@@ -47,7 +47,7 @@ public class PromptBuilder {
     private final String noSourcesInstruction;
 
     public PromptBuilder(
-            @Value("${campus-qa.prompt.system:你是河海大学校园问答助手，只能根据提供的参考资料回答。"
+            @Value("${campus-qa.prompt.system:你是澜知·河海校园智能知识平台的问答助手，只能根据提供的参考资料回答。"
                     + "请严格依据参考资料中的信息作答，不得补充任何未在资料中出现的事实、数据或推测。}") String systemPrompt,
             @Value("${campus-qa.prompt.no-sources-instruction:当前没有可用的参考资料，"
                     + "请直接回复\"根据现有资料，暂未找到相关信息\"，不要做任何额外解释。}") String noSourcesInstruction) {

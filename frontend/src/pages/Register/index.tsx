@@ -42,8 +42,8 @@ export function RegisterPage() {
       {/* 右侧：品牌文字 + 注册卡片 */}
       <div className="auth-right">
         <div className="auth-hero">
-          <h1>校园问答助手</h1>
-          <div className="hero-subtitle">创建账号，开启校园知识服务</div>
+          <h1>澜知</h1>
+          <div className="hero-subtitle">创建账号，开启河海校园知识服务</div>
           <div className="hero-motto">
               <img src="/images/xiaox.svg" alt="艰苦朴素 实事求是 严格要求 勇于探索" />
           </div>

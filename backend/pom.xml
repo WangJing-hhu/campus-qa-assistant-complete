@@ -15,13 +15,14 @@
     <groupId>com.group9</groupId>
     <artifactId>campus-qa</artifactId>
     <version>0.1.0</version>
-    <name>Campus QA Assistant</name>
-    <description>河海大学校园智能问答助手 Spring Boot 后端</description>
+    <name>Lanzhi Campus Knowledge Platform</name>
+    <description>澜知·河海校园智能知识平台 Spring Boot 后端</description>
 
     <properties>
         <java.version>17</java.version>
         <mybatis-plus.version>3.5.7</mybatis-plus.version>
         <jjwt.version>0.12.6</jjwt.version>
+        <springdoc.version>2.5.0</springdoc.version>
     </properties>
 
     <dependencies>
@@ -64,6 +65,13 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+
+        <!-- OpenAPI 3 and Swagger UI (Spring Boot 3.2 compatible line) -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <version>${springdoc.version}</version>
         </dependency>
 
         <!-- BCrypt (spring-security-crypto) -->
@@ -122,6 +130,13 @@
 
     <build>
         <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <parameters>true</parameters>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>

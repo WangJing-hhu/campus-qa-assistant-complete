@@ -26,8 +26,9 @@ export function GuestRoute({ children }: { children: React.ReactNode }) {
   if (DEV_BYPASS_AUTH) return <>{children}</>
 
   const isLoggedIn = useAuthStore((s) => s.isLoggedIn)
+  const isAdmin = useAuthStore((s) => s.isAdmin)
   if (isLoggedIn()) {
-    return <Navigate to="/admin" replace />
+    return <Navigate to={isAdmin() ? '/admin' : '/chat'} replace />
   }
   return <>{children}</>
 }
@@ -40,6 +41,20 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const isLoggedIn = useAuthStore((s) => s.isLoggedIn)
   if (!isLoggedIn()) {
     return <Navigate to="/login" replace />
+  }
+  return <>{children}</>
+}
+
+// ===== 管理员路由守卫 =====
+export function AdminRoute({ children }: { children: React.ReactNode }) {
+  const isLoggedIn = useAuthStore((s) => s.isLoggedIn)
+  const isAdmin = useAuthStore((s) => s.isAdmin)
+
+  if (!isLoggedIn()) {
+    return <Navigate to="/login" replace />
+  }
+  if (!isAdmin()) {
+    return <Navigate to="/chat" replace />
   }
   return <>{children}</>
 }

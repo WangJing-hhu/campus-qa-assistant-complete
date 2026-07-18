@@ -8,8 +8,8 @@ services:
       MYSQL_DATABASE: campus_qa
       TZ: Asia/Shanghai
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
-    ports:
-      - "3307:3306"
+    expose:
+      - "3306"
     volumes:
       - mysql-data:/var/lib/mysql
       - ./deploy/mysql/001_schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
@@ -18,6 +18,13 @@ services:
       interval: 5s
       timeout: 5s
       retries: 30
+    restart: unless-stopped
+    networks: [lanzhi-internal]
+    logging: &default-logging
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   ai-service:
     build: ./ai-service
@@ -29,13 +36,16 @@ services:
     volumes:
       - uploads:/data/uploads
       - faiss-data:/app/data
-    ports:
-      - "8000:8000"
+    expose:
+      - "8000"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 10s
       timeout: 5s
       retries: 20
+    restart: unless-stopped
+    networks: [lanzhi-internal]
+    logging: *default-logging
 
   backend:
     build: ./backend
@@ -55,8 +65,8 @@ services:
       RAG_SCORE_THRESHOLD: ${RAG_SCORE_THRESHOLD:-0.70}
     extra_hosts:
       - "host.docker.internal:host-gateway"
-    ports:
-      - "8081:8081"
+    expose:
+      - "8081"
     volumes:
       - uploads:/data/uploads
     depends_on:
@@ -64,15 +74,37 @@ services:
         condition: service_healthy
       ai-service:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8081/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    restart: unless-stopped
+    networks: [lanzhi-internal]
+    logging: *default-logging
 
   frontend:
     build: ./frontend
     ports:
-      - "8080:80"
+      - "80:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    networks: [lanzhi-internal]
+    logging: *default-logging
 
 volumes:
   mysql-data:
   uploads:
   faiss-data:
+
+networks:
+  lanzhi-internal:
+    driver: bridge

@@ -72,7 +72,7 @@ export function AdminLayout() {
             whiteSpace: 'nowrap',
           }}
         >
-          {collapsed ? 'HHU' : '河海大学 · 问答助手'}
+          {collapsed ? '澜知' : '澜知 · 河海校园知识平台'}
         </div>
 
         <Menu

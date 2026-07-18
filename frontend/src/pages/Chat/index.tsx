@@ -14,6 +14,7 @@ import type {
   ChatSource,
   StreamMeta,
 } from '../../types/chat'
+import '../../styles/chat.css'
 
 // ===== 聊天页面容器 =====
 // 负责：会话管理、消息流、SSE解析、状态分发
@@ -279,9 +280,9 @@ export function ChatPage() {
   // 输入区: onSend: handleSend, onStop: handleStop, sending, disabled
 
   return (
-    <div style={{ display: 'flex', height: 'calc(100vh - 120px)', gap: 0 }}>
+    <div className="chat-shell" style={{ display: 'flex', height: 'calc(100vh - 120px)', gap: 0 }}>
       {/* 左侧会话栏 — 孙凤摇组件挂载位置 */}
-      <div style={{ width: 280, borderRight: '1px solid #f0f0f0', overflow: 'auto', flexShrink: 0 }}>
+      <div className="chat-sidebar" style={{ width: 280, borderRight: '1px solid #f0f0f0', overflow: 'auto', flexShrink: 0 }}>
         <div style={{ padding: 16, borderBottom: '1px solid #f0f0f0' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <h3 style={{ margin: 0 }}>会话列表</h3>
@@ -344,7 +345,7 @@ export function ChatPage() {
       </div>
 
       {/* 右侧消息区 — 孙凤摇组件挂载位置 */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+      <div className="chat-main" style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
         {/* 消息列表 */}
         <div style={{ flex: 1, overflow: 'auto', padding: 24 }}>
           {detailLoading ? (
@@ -352,7 +353,7 @@ export function ChatPage() {
           ) : messages.length === 0 && !streamingText ? (
             <div style={{ textAlign: 'center', padding: 60, color: '#888' }}>
               <h2>智能问答</h2>
-              <p>向校园知识助手提问，获取基于官方资料的准确回答</p>
+              <p>向澜知提问，获取基于官方资料的准确回答</p>
             </div>
           ) : (
             <>
@@ -366,6 +367,7 @@ export function ChatPage() {
                   }}
                 >
                   <div
+                    className="chat-bubble"
                     style={{
                       maxWidth: '70%',
                       padding: '12px 16px',
@@ -384,7 +386,7 @@ export function ChatPage() {
               {/* 流式生成中的临时气泡 */}
               {streamingText && (
                 <div style={{ marginBottom: 20, display: 'flex', justifyContent: 'flex-start' }}>
-                  <div style={{
+                  <div className="chat-bubble" style={{
                     maxWidth: '70%', padding: '12px 16px', borderRadius: 12,
                     background: '#f0f2f5', color: '#333', whiteSpace: 'pre-wrap',
                     wordBreak: 'break-word',
@@ -406,7 +408,7 @@ export function ChatPage() {
 
         {/* 输入区 */}
         <div style={{ borderTop: '1px solid #f0f0f0', padding: '16px 24px' }}>
-          <div style={{ display: 'flex', gap: 12 }}>
+          <div className="chat-composer" style={{ display: 'flex', gap: 12 }}>
             <textarea
               ref={inputRef}
               placeholder="输入问题，Enter 发送，Shift+Enter 换行"

@@ -27,7 +27,7 @@ mybatis-plus:
       logic-not-delete-value: 0
 
 jwt:
-  secret: ${JWT_SECRET:change-me-in-production-32chars!!}
+  secret: ${JWT_SECRET}
   expiration: 86400000
 
 campus-qa:
@@ -37,7 +37,7 @@ campus-qa:
     base-url: ${AI_BASE_URL:http://localhost:8000}
     connect-timeout: 5
     response-timeout: 120
-    callback-token: ${AI_CALLBACK_TOKEN:day4-internal-callback-token}
+    callback-token: ${AI_CALLBACK_TOKEN}
     callback-url: ${AI_CALLBACK_URL:http://localhost:8081/api/doc/callback}
   llm:
     base-url: ${LLM_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode/v1}
@@ -48,7 +48,7 @@ campus-qa:
     connect-timeout: 10
     response-timeout: ${LLM_RESPONSE_TIMEOUT:60}
   prompt:
-    system: "你是河海大学校园问答助手，只能根据提供的参考资料回答。请严格依据参考资料中的信息作答，不得补充任何未在资料中出现的事实、数据或推测。"
+    system: "你是澜知·河海校园智能知识平台的问答助手，只能根据提供的参考资料回答。请严格依据参考资料中的信息作答，不得补充任何未在资料中出现的事实、数据或推测。"
     no-sources-instruction: "当前没有可用的参考资料，请直接回答：根据现有资料，暂未找到相关信息。不要作任何额外解释。"
   rag:
     top-k: ${RAG_TOP_K:5}
@@ -58,3 +58,9 @@ campus-qa:
 logging:
   level:
     com.group9.campusqa: info
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
